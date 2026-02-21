@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WP Story Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #2a2a3a;
+    --accent: #c8ff00;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.2rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+  }
+  .logo span { color: var(--text); }
+
+  /* URL BAR */
+  .url-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    max-width: 500px;
+    margin-left: auto;
+  }
+  .url-bar input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55rem 1rem;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .url-bar input:focus { border-color: var(--accent); }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    padding: 0.55rem 1.2rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr 380px;
+    min-height: calc(100vh - 65px);
+  }
+
+  /* SIDEBAR POSTS */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    max-height: calc(100vh - 65px);
+    position: sticky;
+    top: 65px;
+  }
+  .sidebar-header {
+    padding: 1.2rem 1.5rem 0.8rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    border-bottom: 1px solid var(--border);
+  }
+  .post-item {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .post-item:hover { background: var(--surface); }
+  .post-item.active { background: rgba(200,255,0,0.06); }
+  .post-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+  }
+  .post-thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: var(--border);
+  }
+  .post-thumb-placeholder {
+    width: 52px;
+    height: 52px;
+    border-radius: 6px;
+    background: var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    opacity: 0.4;
+  }
+  .post-info { flex: 1; min-width: 0; }
+  .post-title {
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: var(--text);
+  }
+  .post-date {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* MAIN CANVAS */
+  .main-canvas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    gap: 1.5rem;
+    min-height: 100%;
+  }
+
+  /* STORY CONTAINER */
+  .story-wrapper {
+    position: relative;
+    width: 320px;
+    height: 568px;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+    flex-shrink: 0;
+    contain: strict;
+  }
+  .story-frame {
+    width: 320px;
+    height: 568px;
+    position: relative;
+    overflow: hidden;
+  }
+  /* .story-frame defined above */
+
+  /* STORY TYPE 1: BOLD HEADLINE */
+  .story-type-1 {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 2.5rem 2rem;
+    height: 100%;
+    position: relative;
+  }
+  .story-type-1 .bg-layer {
+    position: absolute; inset: 0;
+    z-index: 0;
+  }
+  .story-type-1 .bg-layer img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .story-type-1 .overlay {
+    position: absolute; inset: 0;
+    z-index: 1;
+  }
+  .story-type-1 .content { position: relative; z-index: 2; }
+  .story-type-1 .tag {
+    display: inline-block;
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
+    margin-bottom: 0.8rem;
+    font-weight: 700;
+  }
+  .story-type-1 .headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 1rem;
+  }
+  .story-type-1 .site-tag {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    opacity: 0.7;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* STORY TYPE 2: MINIMAL CARD (no image) */
+  .story-type-2 {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 3rem 2.5rem;
+    height: 100%;
+    position: relative;
+  }
+  .story-type-2 .deco-line {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+  }
+  .story-type-2 .deco-circle {
+    position: absolute;
+    top: 3rem; right: 2rem;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    opacity: 0.15;
+  }
+  .story-type-2 .number {
+    font-family: 'Playfair Display', serif;
+    font-size: 5rem;
+    font-weight: 700;
+    opacity: 0.08;
+    line-height: 1;
+    margin-bottom: -1rem;
+  }
+  .story-type-2 .tag {
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    font-weight: 700;
+    display: inline-block;
+  }
+  .story-type-2 .headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 1.2rem;
+  }
+  .story-type-2 .excerpt {
+    font-size: 0.82rem;
+    line-height: 1.6;
+    opacity: 0.75;
+    margin-bottom: 2rem;
+  }
+  .story-type-2 .cta {
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 0.6rem 1.2rem;
+    border-radius: 6px;
+    display: inline-block;
+  }
+  .story-type-2 .bottom-bar {
+    position: absolute;
+    bottom: 2rem; left: 2.5rem; right: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    opacity: 0.5;
+  }
+
+  /* STORY TYPE 3: SPLIT LAYOUT */
+  .story-type-3 {
+    height: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .story-type-3 .top-half {
+    flex: 0 0 55%;
+    position: relative;
+    overflow: hidden;
+  }
+  .story-type-3 .top-half img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .story-type-3 .top-half .no-img {
+    width: 100%; height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4rem;
+    opacity: 0.3;
+  }
+  .story-type-3 .diagonal {
+    position: absolute;
+    bottom: -1px; left: -5%; right: -5%;
+    height: 60px;
+  }
+  .story-type-3 .bottom-half {
+    flex: 1;
+    padding: 1.5rem 2rem 2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .story-type-3 .tag-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+  }
+  .story-type-3 .tag {
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    font-weight: 700;
+    display: inline-block;
+  }
+  .story-type-3 .headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 0.8rem;
+  }
+  .story-type-3 .site-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    opacity: 0.6;
+  }
+  .story-type-3 .swipe-hint {
+    text-align: center;
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    opacity: 0.5;
+    padding-top: 0.5rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* INSTAGRAM UI */
+  .ig-ui {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 10;
+    padding: 1rem 1rem 0.5rem;
+    /* ensure it stays inside story-wrapper for html2canvas */
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .ig-progress {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 0.7rem;
+  }
+  .ig-progress span {
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.3);
+  }
+  .ig-progress span:first-child {
+    background: rgba(255,255,255,0.9);
+  }
+  .ig-top {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .ig-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #833ab4, #fd1d1d, #fcb045);
+    padding: 2px;
+    flex-shrink: 0;
+  }
+  .ig-avatar-inner {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: white;
+    overflow: hidden;
+  }
+  .ig-name {
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+  .ig-time {
+    color: rgba(255,255,255,0.7);
+    font-size: 0.65rem;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+  .ig-close {
+    margin-left: auto;
+    color: rgba(255,255,255,0.8);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  /* CONTROLS PANEL */
+  .controls {
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    max-height: calc(100vh - 65px);
+    position: sticky;
+    top: 65px;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .ctrl-section h3 {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .ctrl-field label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .ctrl-field input, .ctrl-field textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.7rem;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: none;
+  }
+  .ctrl-field input:focus, .ctrl-field textarea:focus { border-color: var(--accent); }
+  .ctrl-field { margin-bottom: 0.8rem; }
+
+  /* TYPE SELECTOR */
+  .type-pills {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .type-pill {
+    flex: 1;
+    padding: 0.5rem 0;
+    text-align: center;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.72rem;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--muted);
+  }
+  .type-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .type-pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  /* PALETTE SELECTOR */
+  .palettes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+  .palette-btn {
+    height: 50px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.15s, transform 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .palette-btn:hover { transform: scale(1.03); }
+  .palette-btn.active { border-color: var(--accent); }
+  .palette-btn .palette-preview {
+    display: flex;
+    height: 100%;
+  }
+  .palette-btn .palette-preview span {
+    flex: 1;
+  }
+  .palette-label {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 0.2rem;
+    font-size: 0.55rem;
+    font-family: 'Space Mono', monospace;
+    text-align: center;
+    background: rgba(0,0,0,0.5);
+    color: white;
+  }
+
+  /* EXPORT BUTTON */
+  .btn-export {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    padding: 0.8rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.05em;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn-export:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-export:active { transform: translateY(0); }
+
+  /* LOADING / EMPTY */
+  .state-msg {
+    text-align: center;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    padding: 2rem 1rem;
+  }
+  .empty-canvas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 2rem;
+  }
+  .empty-canvas .big-icon { font-size: 4rem; opacity: 0.3; }
+
+  /* SPINNER */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  /* CORS NOTE */
+  .cors-note {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.7rem 1rem;
+    line-height: 1.5;
+  }
+  .cors-note b { color: var(--text); }
+
+  /* FLOATING DOWNLOAD BUTTON */
+  .fab-download {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 50px;
+    padding: 0.85rem 2rem;
+    font-weight: 700;
+    font-size: 0.9rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 8px 32px rgba(200,255,0,0.35), 0 2px 8px rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .fab-download.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .fab-download:hover {
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 0 12px 40px rgba(200,255,0,0.5), 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .fab-download:active {
+    transform: translateX(-50%) translateY(0);
+  }
+  .fab-download .fab-icon { font-size: 1rem; }
+
+  /* TOASTS */
+  .toast-container {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .toast {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    font-size: 0.78rem;
+    font-family: 'Space Mono', monospace;
+    animation: slideUp 0.3s ease;
+    max-width: 280px;
+  }
+  .toast.error { border-color: #ff4444; color: #ff7070; }
+  .toast.success { border-color: var(--accent); color: var(--accent); }
+  @keyframes slideUp { from { opacity:0; transform:translateY(10px); } }
+
+  /* IMAGE DRAG */
+  .img-draggable {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .img-draggable:active { cursor: grabbing; }
+  .img-drag-hint {
+    position: absolute;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.6);
+    color: white;
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    pointer-events: none;
+    z-index: 20;
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    animation: fadeHint 3s ease forwards;
+  }
+  @keyframes fadeHint { 0%{opacity:1} 70%{opacity:1} 100%{opacity:0} }
+
+  /* ZOOM SLIDER */
+  .zoom-control {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+  .zoom-control label { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+  .zoom-control input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+  .zoom-val {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+  .btn-reset-pos {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.7rem;
+    cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .btn-reset-pos:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">WP<span>Story</span></div>
+  <div class="url-bar">
+    <input type="text" id="wpUrl" placeholder="yourwebsite.com" value="">
+    <button class="btn-primary" id="loadBtn" onclick="loadPosts()">
+      <span id="loadBtnText">Load</span>
+    </button>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR POSTS -->
+  <aside class="sidebar">
+    <div class="sidebar-header">Latest posts</div>
+    <div id="postsList">
+      <div class="state-msg">Enter a WordPress URL y pulsa Load</div>
+    </div>
+  </aside>
+
+  <!-- MAIN CANVAS -->
+  <main class="main-canvas" id="mainCanvas">
+    <div class="empty-canvas">
+      <div class="big-icon">📱</div>
+      <div>Select a post to<br>preview the Story</div>
+    </div>
+  </main>
+
+  <!-- CONTROLS PANEL -->
+  <aside class="controls">
+
+    <!-- TYPE SELECTOR -->
+    <div class="ctrl-section">
+      <h3>Story Type</h3>
+      <div class="type-pills">
+        <div class="type-pill active" data-type="1" onclick="selectType(1)">With image</div>
+        <div class="type-pill" data-type="2" onclick="selectType(2)">No image</div>
+        <div class="type-pill" data-type="3" onclick="selectType(3)">Split</div>
+      </div>
+    </div>
+
+    <!-- IMAGE POSITION -->
+    <div class="ctrl-section" id="imgPosSection" style="display:none">
+      <h3>Image Position</h3>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:0.5rem">Drag the image in the preview to reposition it</div>
+      <div class="zoom-control">
+        <label>Zoom</label>
+        <input type="range" id="zoomSlider" min="100" max="300" value="100" step="1" oninput="onZoomSlider(this.value)">
+        <span class="zoom-val" id="zoomVal">1×</span>
+      </div>
+      <button class="btn-reset-pos" onclick="resetImgPos()" style="margin-top:0.5rem">↺ Reset position</button>
+    </div>
+
+    <!-- PALETTE -->
+    <div class="ctrl-section">
+      <h3>Color Palette</h3>
+      <div class="palettes" id="palettePicker"></div>
+    </div>
+
+    <!-- SITE INFO -->
+    <div class="ctrl-section">
+      <h3>Site Info</h3>
+      <div class="ctrl-field">
+        <label>Site name</label>
+        <input type="text" id="siteName" placeholder="My Blog" oninput="refreshStory()">
+      </div>
+      <div class="ctrl-field">
+        <label>Handle / @username</label>
+        <input type="text" id="siteHandle" placeholder="@myusername" oninput="refreshStory()">
+      </div>
+      <div class="ctrl-field">
+        <label>Category / Tag</label>
+        <input type="text" id="siteTag" placeholder="News" oninput="refreshStory()">
+      </div>
+      <div class="ctrl-field">
+        <label>Custom excerpt</label>
+        <textarea id="customExcerpt" rows="3" placeholder="Auto-filled from post..." oninput="refreshStory()"></textarea>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="ctrl-section">
+      <h3>Export</h3>
+      <button class="btn-export" onclick="exportStory()">⬇ Download PNG</button>
+    </div>
+
+    <!-- CORS NOTE -->
+    <div class="cors-note">
+      <b>CORS Note:</b> The public proxy <code>api.allorigins.win</code> is used to bypass CORS restrictions when querying the WordPress API from the browser. If your WordPress allows CORS, it connects directly.
+    </div>
+
+  </aside>
+</div>
+
+<button class="fab-download" id="fabDownload" onclick="exportStory()">
+  <span class="fab-icon">⬇</span> Descargar Story
+</button>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- html2canvas -->
+
+<script>
+// ─────────────────────────────────────────────
+// PALETTES
+// ─────────────────────────────────────────────
+const PALETTES = [
+  { name: 'Noir', bg: '#0d0d0d', surface: '#1a1a1a', accent: '#c8ff00', text: '#f0f0f0', tag_bg: '#c8ff00', tag_text: '#000', overlay: 'linear-gradient(to top, rgba(0,0,0,0.92) 40%, rgba(0,0,0,0.2) 100%)', cta_bg: '#c8ff00', cta_text: '#000' },
+  { name: 'Coral', bg: '#fff5f0', surface: '#ffe8de', accent: '#ff4500', text: '#1a0a00', tag_bg: '#ff4500', tag_text: '#fff', overlay: 'linear-gradient(to top, rgba(255,69,0,0.85) 30%, rgba(255,140,0,0.3) 100%)', cta_bg: '#ff4500', cta_text: '#fff' },
+  { name: 'Ocean', bg: '#050d1a', surface: '#0d1f38', accent: '#00d4ff', text: '#e0f4ff', tag_bg: '#00d4ff', tag_text: '#000', overlay: 'linear-gradient(to top, rgba(0,30,60,0.95) 40%, rgba(0,100,200,0.2) 100%)', cta_bg: '#00d4ff', cta_text: '#000' },
+  { name: 'Mauve', bg: '#1a0a2e', surface: '#2d1452', accent: '#e040fb', text: '#f3e5f5', tag_bg: '#e040fb', tag_text: '#000', overlay: 'linear-gradient(to top, rgba(26,10,46,0.95) 40%, rgba(100,0,200,0.2) 100%)', cta_bg: '#e040fb', cta_text: '#000' },
+  { name: 'Sage', bg: '#f0f4f0', surface: '#dce8dc', accent: '#2d6a4f', text: '#1b2f1b', tag_bg: '#2d6a4f', tag_text: '#fff', overlay: 'linear-gradient(to top, rgba(30,70,40,0.9) 40%, rgba(80,150,80,0.2) 100%)', cta_bg: '#2d6a4f', cta_text: '#fff' },
+  { name: 'Gold', bg: '#0f0c00', surface: '#1f1800', accent: '#ffcc00', text: '#fff8e0', tag_bg: '#ffcc00', tag_text: '#000', overlay: 'linear-gradient(to top, rgba(15,10,0,0.95) 40%, rgba(180,120,0,0.3) 100%)', cta_bg: '#ffcc00', cta_text: '#000' },
+];
+
+let currentPalette = PALETTES[0];
+let currentType = 1;
+let currentPost = null;
+let posts = [];
+let siteInfo = {};
+// Image position/zoom state (reset on post change)
+let imgState = { x: 0, y: 0, scale: 1 };
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+function init() {
+  buildPalettePicker();
+}
+
+function buildPalettePicker() {
+  const container = document.getElementById('palettePicker');
+  container.innerHTML = '';
+  PALETTES.forEach((p, i) => {
+    const btn = document.createElement('div');
+    btn.className = 'palette-btn' + (i === 0 ? ' active' : '');
+    btn.onclick = () => { selectPalette(i); };
+    btn.innerHTML = `
+      <div class="palette-preview">
+        <span style="background:${p.bg}"></span>
+        <span style="background:${p.surface}"></span>
+        <span style="background:${p.accent}"></span>
+        <span style="background:${p.text}"></span>
+      </div>
+      <div class="palette-label">${p.name}</div>
+    `;
+    container.appendChild(btn);
+  });
+}
+
+function selectPalette(i) {
+  currentPalette = PALETTES[i];
+  document.querySelectorAll('.palette-btn').forEach((b, j) => b.classList.toggle('active', i === j));
+  refreshStory();
+}
+
+function selectType(t) {
+  currentType = t;
+  document.querySelectorAll('.type-pill').forEach(p => p.classList.toggle('active', parseInt(p.dataset.type) === t));
+  // Show image position controls only for types with background image
+  const hasImg = (t === 1 || t === 3);
+  document.getElementById('imgPosSection').style.display = hasImg ? 'block' : 'none';
+  refreshStory();
+  if (hasImg) setupDrag();
+}
+
+// ─────────────────────────────────────────────
+// WORDPRESS API
+// ─────────────────────────────────────────────
+async function fetchJSON(url) {
+  const errors = [];
+
+  // Helper: try fetch and return parsed JSON or null
+  async function tryFetch(label, fetchUrl, parseResponse) {
+    try {
+      const r = await fetch(fetchUrl);
+      if (r.ok) {
+        const json = parseResponse ? await parseResponse(r) : await r.json();
+        console.log(`[WP] ${label} OK`);
+        return json;
+      }
+      errors.push(`${label}: HTTP ${r.status}`);
+    } catch (e) {
+      errors.push(`${label}: ${e.message}`);
+    }
+    return null;
+  }
+
+  // 1. Direct
+  let res = await tryFetch('Direct', url);
+  if (res) return res;
+
+  // 2. corsproxy.io  (formato nuevo con ?url=)
+  res = await tryFetch('corsproxy.io', `https://corsproxy.io/?url=${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 3. allorigins raw (devuelve JSON directo sin wrapper)
+  res = await tryFetch('allorigins-raw', `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 4. allorigins get (con wrapper)
+  res = await tryFetch('allorigins-get', `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+    async (r) => { const d = await r.json(); return JSON.parse(d.contents); });
+  if (res) return res;
+
+  // 5. jsonp.afeld.me (simple proxy)
+  res = await tryFetch('jsonp-afeld', `https://jsonp.afeld.me/?url=${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 6. crossorigin.me
+  res = await tryFetch('crossorigin.me', `https://crossorigin.me/${url}`);
+  if (res) return res;
+
+  throw new Error('All proxies failed:\n' + errors.join('\n'));
+}
+
+async function loadPosts() {
+  let rawUrl = document.getElementById('wpUrl').value.trim();
+  if (!rawUrl) { toast('Enter a WordPress URL', 'error'); return; }
+  
+  // Normalize: accept full API url or just domain
+  if (!rawUrl.startsWith('http')) rawUrl = 'https://' + rawUrl;
+  // Strip any wp-json path so we always work from the base
+  rawUrl = rawUrl.replace(/\/wp-json.*$/, '').replace(/\/wp\/v2.*$/, '');
+  const base = rawUrl.replace(/\/$/, '');
+  const btn = document.getElementById('loadBtn');
+  const btnText = document.getElementById('loadBtnText');
+  btnText.innerHTML = '<span class="spinner"></span>';
+  btn.disabled = true;
+
+  const listEl = document.getElementById('postsList');
+  listEl.innerHTML = '<div class="state-msg"><span class="spinner"></span></div>';
+
+  try {
+    // Fetch site info
+    try {
+      const info = await fetchJSON(`${base}/wp-json`);
+      siteInfo = { name: info.name || '', description: info.description || '', url: base };
+      prefillSiteInfo();
+    } catch {}
+
+    // Fetch posts
+    const data = await fetchJSON(`${base}/wp-json/wp/v2/posts?per_page=20&_embed`);
+    posts = data;
+
+    if (!posts.length) {
+      listEl.innerHTML = '<div class="state-msg">No posts found</div>';
+      toast('No posts available', 'error');
+      return;
+    }
+
+    renderPostList();
+    // Auto-select first
+    selectPost(0);
+    toast(`${posts.length} posts loaded`, 'success');
+
+  } catch (e) {
+    const errMsg = e.message || String(e);
+    const apiUrl = base + '/wp-json/wp/v2/posts?per_page=20&_embed';
+    listEl.innerHTML = `<div class="state-msg" style="color:#ff7070;font-size:0.7rem;padding:1.5rem;line-height:1.8;white-space:pre-wrap">❌ Load error
+
+${errMsg}
+
+💡 Verifica que esta URL responde en tu navegador:
+<a href="${apiUrl}" target="_blank" style="color:#c8ff00;word-break:break-all">${apiUrl}</a>
+
+If it opens correctly, the issue is iframe CORS.
+Download the HTML file and open it locally.</div>`;
+    toast('Error: ' + errMsg.split('\n')[0], 'error');
+  } finally {
+    btnText.textContent = 'Load';
+    btn.disabled = false;
+  }
+}
+
+function prefillSiteInfo() {
+  const nameEl = document.getElementById('siteName');
+  const handleEl = document.getElementById('siteHandle');
+  if (siteInfo.name && !nameEl.value) nameEl.value = siteInfo.name;
+  if (siteInfo.url && !handleEl.value) {
+    try {
+      const h = new URL(siteInfo.url).hostname.replace('www.', '');
+      handleEl.value = '@' + h.split('.')[0];
+    } catch {}
+  }
+}
+
+function renderPostList() {
+  const listEl = document.getElementById('postsList');
+  listEl.innerHTML = '';
+  posts.forEach((post, i) => {
+    const thumb = getFeaturedImage(post);
+    const date = new Date(post.date).toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'2-digit' });
+    const title = decodeEntities(post.title.rendered);
+
+    const item = document.createElement('div');
+    item.className = 'post-item';
+    item.id = `post-${i}`;
+    item.onclick = () => selectPost(i);
+    item.innerHTML = `
+      ${thumb ? `<img class="post-thumb" src="${thumb}" alt="" onerror="this.style.display='none'">` : `<div class="post-thumb-placeholder">📝</div>`}
+      <div class="post-info">
+        <div class="post-title">${title}</div>
+        <div class="post-date">${date}</div>
+      </div>
+    `;
+    listEl.appendChild(item);
+  });
+}
+
+function selectPost(i) {
+  currentPost = posts[i];
+  imgState = { x: 0, y: 0, scale: 1 };
+  document.getElementById('zoomSlider').value = 100;
+  document.getElementById('zoomVal').textContent = '1×';
+  document.querySelectorAll('.post-item').forEach((el, j) => el.classList.toggle('active', j === i));
+  
+  // Auto-fill excerpt
+  const excerptEl = document.getElementById('customExcerpt');
+  const raw = currentPost.excerpt?.rendered || '';
+  excerptEl.value = stripHtml(raw).trim().slice(0, 120);
+
+  // Auto-fill tag from categories
+  const cats = currentPost._embedded?.['wp:term']?.[0];
+  if (cats?.length) {
+    document.getElementById('siteTag').value = cats[0].name;
+  }
+
+  refreshStory();
+}
+
+// ─────────────────────────────────────────────
+// STORY RENDERING
+// ─────────────────────────────────────────────
+function refreshStory() {
+  if (!currentPost) return;
+
+  const p = currentPalette;
+  const post = currentPost;
+  const title = decodeEntities(post.title?.rendered || '');
+  const img = getFeaturedImage(post);
+  const siteName = document.getElementById('siteName').value || 'Mi Blog';
+  const handle = document.getElementById('siteHandle').value || '@blog';
+  const tag = document.getElementById('siteTag').value || 'Blog';
+  const excerpt = document.getElementById('customExcerpt').value || '';
+
+  const canvas = document.getElementById('mainCanvas');
+  canvas.innerHTML = '';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'story-wrapper';
+  wrapper.id = 'storyTarget';
+
+  let inner = '';
+
+  if (currentType === 1) {
+    inner = renderType1(p, img, title, siteName, handle, tag);
+  } else if (currentType === 2) {
+    inner = renderType2(p, title, siteName, handle, tag, excerpt);
+  } else {
+    inner = renderType3(p, img, title, siteName, handle, tag);
+  }
+
+  wrapper.innerHTML = `
+    <div class="story-frame">
+      ${inner}
+      ${igUI(siteName, handle, img)}
+    </div>
+  `;
+
+  canvas.appendChild(wrapper);
+  document.getElementById('fabDownload').classList.add('visible');
+  if (currentType === 1 || currentType === 3) {
+    setupDrag();
+    // Show img pos section
+    document.getElementById('imgPosSection').style.display = 'block';
+  } else {
+    document.getElementById('imgPosSection').style.display = 'none';
+  }
+}
+
+function igUI(name, handle, img) {
+  // Use initials for avatar - always renders correctly in html2canvas
+  const initials = name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase() || '?';
+  return `
+  <div class="ig-ui">
+    <div class="ig-progress">
+      <span style="width:100%;background:rgba(255,255,255,0.9)"></span>
+      <span style="background:rgba(255,255,255,0.35)"></span>
+      <span style="background:rgba(255,255,255,0.35)"></span>
+    </div>
+    <div class="ig-top">
+      <div class="ig-avatar">
+        <div class="ig-avatar-inner" style="background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045);display:flex;align-items:center;justify-content:center;font-size:0.6rem;font-weight:700;color:white;border-radius:50%;width:100%;height:100%">${initials}</div>
+      </div>
+      <div>
+        <div class="ig-name">${name}</div>
+        <div class="ig-time">2m ago</div>
+      </div>
+      <div class="ig-close">✕</div>
+    </div>
+  </div>`;
+}
+
+function renderType1(p, img, title, siteName, handle, tag) {
+  const tx = imgState.x, ty = imgState.y, sc = imgState.scale;
+  const imgStyle = `transform:translate(${tx}px,${ty}px) scale(${sc});transform-origin:center center;transition:none`;
+  return `
+  <div class="story-type-1" style="background:${p.bg}">
+    <div class="bg-layer" id="bgLayerDrag">
+      ${img
+        ? `<img src="${img}" alt="" id="draggableImg" class="img-draggable" style="${imgStyle}" draggable="false">`
+        : `<div style="width:100%;height:100%;background:${p.surface};display:flex;align-items:center;justify-content:center;font-size:5rem;opacity:0.2">📸</div>`}
+    </div>
+    <div class="overlay" style="background:${p.overlay}"></div>
+    <div class="content">
+      <div class="tag" style="background:${p.tag_bg};color:${p.tag_text}">${tag}</div>
+      <div class="headline" style="color:${p.text}">${title}</div>
+      <div class="site-tag" style="color:${p.text}">
+        <span>🔗</span><span>${handle}</span>
+      </div>
+    </div>
+    ${img ? '<div class="img-drag-hint" id="dragHint">✥ drag · scroll to zoom</div>' : ''}
+  </div>`;
+}
+
+function renderType2(p, title, siteName, handle, tag, excerpt) {
+  const num = String(Math.floor(Math.random() * 9) + 1).padStart(2, '0');
+  return `
+  <div class="story-type-2" style="background:${p.bg};color:${p.text}">
+    <div class="deco-line" style="background:${p.accent}"></div>
+    <div class="deco-circle" style="background:${p.accent}"></div>
+    <div class="number" style="color:${p.text}">${num}</div>
+    <div class="tag" style="background:${p.tag_bg};color:${p.tag_text}">${tag}</div>
+    <div class="headline" style="color:${p.text}">${title}</div>
+    ${excerpt ? `<div class="excerpt" style="color:${p.text}">${excerpt}</div>` : ''}
+    <div class="cta" style="background:${p.cta_bg};color:${p.cta_text}">Read more →</div>
+    <div class="bottom-bar" style="color:${p.text}">
+      <span>${siteName}</span>
+      <span>${handle}</span>
+    </div>
+  </div>`;
+}
+
+function renderType3(p, img, title, siteName, handle, tag) {
+  const tx = imgState.x, ty = imgState.y, sc = imgState.scale;
+  const imgStyle = `transform:translate(${tx}px,${ty}px) scale(${sc});transform-origin:center center;transition:none`;
+  return `
+  <div class="story-type-3" style="background:${p.bg}">
+    <div class="top-half" style="background:${p.surface}" id="bgLayerDrag">
+      ${img
+        ? `<img src="${img}" alt="" id="draggableImg" class="img-draggable" style="${imgStyle}" draggable="false">`
+        : `<div class="no-img" style="background:${p.surface};color:${p.text}">📷</div>`
+      }
+      ${img ? '<div class="img-drag-hint" id="dragHint">✥ drag · scroll to zoom</div>' : ''}
+      <svg class="diagonal" viewBox="0 0 340 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="0,60 340,60 340,0" fill="${p.bg}"/>
+      </svg>
+    </div>
+    <div class="bottom-half">
+      <div>
+        <div class="tag-row">
+          <span class="tag" style="background:${p.tag_bg};color:${p.tag_text}">${tag}</span>
+        </div>
+        <div class="headline" style="color:${p.text}">${title}</div>
+      </div>
+      <div>
+        <div class="site-row" style="color:${p.text}">
+          <span>${siteName}</span>
+          <span>${handle}</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// EXPORT
+// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────
+// CANVAS-BASED EXPORT (no html2canvas, no CORS issues)
+// ─────────────────────────────────────────────
+
+// Fetch image as blob via the same proxy chain used for JSON,
+// then create an object URL — avoids all canvas CORS taint issues.
+async function loadImageCORS(src) {
+  const urls = [
+    src,
+    `https://corsproxy.io/?url=${encodeURIComponent(src)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`,
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      if (!blob.type.startsWith('image/')) continue;
+      const objectUrl = URL.createObjectURL(blob);
+      return await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = objectUrl;
+      });
+    } catch {}
+  }
+  return null;
+}
+
+// Parse hex/rgb color to [r,g,b]
+function parseColor(c) {
+  const d = document.createElement('div');
+  d.style.color = c;
+  document.body.appendChild(d);
+  const s = getComputedStyle(d).color;
+  document.body.removeChild(d);
+  const m = s.match(/\d+/g);
+  return m ? [+m[0], +m[1], +m[2]] : [0,0,0];
+}
+
+function hexToRgb(hex) {
+  hex = hex.replace('#','');
+  if (hex.length === 3) hex = hex.split('').map(x=>x+x).join('');
+  const n = parseInt(hex, 16);
+  return [(n>>16)&255, (n>>8)&255, n&255];
+}
+
+// Wrap text and return array of lines
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? line + ' ' + word : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Draw rounded rect
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y); ctx.arcTo(x+w, y, x+w, y+r, r);
+  ctx.lineTo(x+w, y+h-r); ctx.arcTo(x+w, y+h, x+w-r, y+h, r);
+  ctx.lineTo(x+r, y+h); ctx.arcTo(x, y+h, x, y+h-r, r);
+  ctx.lineTo(x, y+r); ctx.arcTo(x, y, x+r, y, r);
+  ctx.closePath();
+}
+
+// Ensure web fonts are loaded and available to canvas
+async function ensureFontsLoaded() {
+  try {
+    // Explicitly load each font face we'll use
+    await Promise.all([
+      document.fonts.load('bold 40px "Playfair Display"', 'AaBbCc'),
+      document.fonts.load('italic 40px "Playfair Display"', 'AaBbCc'),
+      document.fonts.load('bold 40px "Space Mono"', 'AaBbCc'),
+      document.fonts.load('400 40px "Space Mono"', 'AaBbCc'),
+      document.fonts.load('400 40px "DM Sans"', 'AaBbCc'),
+      document.fonts.load('500 40px "DM Sans"', 'AaBbCc'),
+    ]);
+    await document.fonts.ready;
+  } catch(e) {}
+  // Small delay for canvas context to register fonts
+  await new Promise(r => setTimeout(r, 200));
+}
+
+async function exportStory() {
+  if (!currentPost) { toast('Select a post first', 'error'); return; }
+  toast('Preparing fonts...', 'success');
+
+  // Ensure fonts are loaded before measuring/drawing
+  await ensureFontsLoaded();
+
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const p = currentPalette;
+  const post = currentPost;
+  const title = decodeEntities(post.title?.rendered || '');
+  const imgSrc = getFeaturedImage(post);
+  const siteName = document.getElementById('siteName').value || 'Mi Blog';
+  const handle = document.getElementById('siteHandle').value || '@blog';
+  const tag = document.getElementById('siteTag').value || 'Blog';
+  const excerpt = document.getElementById('customExcerpt').value || '';
+
+  // Load featured image if available
+  let featImg = null;
+  if (imgSrc) {
+    toast('Loading image...', 'success');
+    featImg = await loadImageCORS(imgSrc);
+  }
+
+  toast('Generating image...', 'success');
+
+  if (currentType === 1) {
+    await drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag);
+  } else if (currentType === 2) {
+    await drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excerpt);
+  } else {
+    await drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag);
+  }
+
+  const link = document.createElement('a');
+  link.download = 'story.png';
+  link.href = c.toDataURL('image/png');
+  link.click();
+  toast('Story downloaded!', 'success');
+}
+
+// ── TYPE 1: Full image with gradient overlay ──────────────────────────────
+async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag) {
+  const pad = 80;
+
+  // ── Background ────────────────────────────────────────────────────────────
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Image ─────────────────────────────────────────────────────────────────
+  if (featImg) {
+    const baseScale = Math.max(W / featImg.naturalWidth, H / featImg.naturalHeight);
+    const finalScale = baseScale * imgState.scale;
+    const sw = featImg.naturalWidth * finalScale;
+    const sh = featImg.naturalHeight * finalScale;
+    const ox = imgState.x * (W / 320);
+    const oy = imgState.y * (H / 568);
+    ctx.drawImage(featImg, (W - sw) / 2 + ox, (H - sh) / 2 + oy, sw, sh);
+  }
+
+  // ── Gradient overlay ──────────────────────────────────────────────────────
+  const [r,g,b] = hexToRgb(p.bg);
+  const grad = ctx.createLinearGradient(0, H * 0.2, 0, H);
+  grad.addColorStop(0,    `rgba(${r},${g},${b},0.0)`);
+  grad.addColorStop(0.42, `rgba(${r},${g},${b},0.6)`);
+  grad.addColorStop(1,    `rgba(${r},${g},${b},0.96)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Measure everything first, then draw bottom-up ─────────────────────────
+  const HANDLE_H   = 36;   // font size
+  const HANDLE_GAP = 60;   // gap between handle baseline and title bottom
+  const TAG_H      = 64;   // pill height
+  const TAG_GAP    = 40;   // gap between tag bottom and title top
+  const BOTTOM_PAD = 110;  // distance from canvas bottom to handle baseline
+
+  // Auto-size title font until it fits in ~48% of height
+  const maxTitleH = H * 0.48;
+  let fontSize = 100;
+  let titleLines;
+  while (fontSize >= 52) {
+    ctx.font = `bold ${fontSize}px "Playfair Display", serif`;
+    titleLines = wrapText(ctx, title, W - pad * 2);
+    if (titleLines.length * fontSize * 1.18 <= maxTitleH) break;
+    fontSize -= 4;
+  }
+  const lineH = Math.round(fontSize * 1.18);
+  const titleBlockH = titleLines.length * lineH;
+
+  // Calculate Y positions from bottom up
+  const handleBaseline = H - BOTTOM_PAD;                    // handle text baseline
+  const titleBottom    = handleBaseline - HANDLE_GAP;       // bottom of last title line
+  const titleTop       = titleBottom - titleBlockH;         // top of first title line
+  const tagBottom      = titleTop - TAG_GAP;                // bottom of tag pill
+  const tagTop         = tagBottom - TAG_H;                 // top of tag pill
+
+  // ── Draw handle ───────────────────────────────────────────────────────────
+  ctx.font = `400 ${HANDLE_H}px "Space Mono", monospace`;
+  ctx.fillStyle = p.text;
+  ctx.globalAlpha = 0.72;
+  ctx.fillText('🔗 ' + handle, pad, handleBaseline);
+  ctx.globalAlpha = 1;
+
+  // ── Draw title lines ──────────────────────────────────────────────────────
+  ctx.font = `bold ${fontSize}px "Playfair Display", serif`;
+  ctx.fillStyle = p.text;
+  let y = titleTop + fontSize; // fillText y = baseline
+  for (const line of titleLines) {
+    ctx.fillText(line, pad, y);
+    y += lineH;
+  }
+
+  // ── Draw tag pill ─────────────────────────────────────────────────────────
+  const tagText = tag.toUpperCase();
+  ctx.font = 'bold 34px "Space Mono", monospace';
+  const tw = ctx.measureText(tagText).width;
+  roundRect(ctx, pad, tagTop, tw + 56, TAG_H, 10);
+  ctx.fillStyle = p.tag_bg;
+  ctx.fill();
+  ctx.fillStyle = p.tag_text;
+  ctx.fillText(tagText, pad + 28, tagTop + 44);
+}
+
+// ── TYPE 2: Minimal typographic ───────────────────────────────────────────
+async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excerpt) {
+  const pad = 90;
+
+  // Background
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top accent bar
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(0, 0, W, 18);
+
+  // Fixed layout zones (px in 1080×1920 canvas):
+  // 0–18    : accent bar
+  // 120–200 : tag pill        (top=120, h=68)
+  // 220–xxx : title block     (starts at 220, max ~700px = ~6 lines at 116px each)
+  // xxx+60  : excerpt block   (max 3 lines at 64px each)
+  // xxx+60  : CTA button      (h=84)
+  // H-130   : site / handle
+
+  const TAG_TOP  = 260;
+  const TAG_H    = 68;
+  const TITLE_START = TAG_TOP + TAG_H + 50; // 378
+
+  // ── Tag ──────────────────────────────────────────────────────────────────
+  const tagText = tag.toUpperCase();
+  ctx.font = 'bold 34px "Space Mono", monospace';
+  const tw = ctx.measureText(tagText).width;
+  roundRect(ctx, pad, TAG_TOP, tw + 56, TAG_H, 12);
+  ctx.fillStyle = p.tag_bg; ctx.fill();
+  ctx.fillStyle = p.tag_text;
+  ctx.fillText(tagText, pad + 28, TAG_TOP + 46);
+
+  // ── Title ─────────────────────────────────────────────────────────────────
+  // Fixed font 96px, max 6 lines → max 6×114 = 684px
+  const TITLE_FS = 96;
+  const TITLE_LH = 114;
+  const TITLE_MAX_LINES = 6;
+  ctx.font = `bold ${TITLE_FS}px "Playfair Display", serif`;
+  ctx.fillStyle = p.text;
+  const titleLines = wrapText(ctx, title, W - pad * 2).slice(0, TITLE_MAX_LINES);
+  let y = TITLE_START;
+  for (const line of titleLines) {
+    ctx.fillText(line, pad, y + TITLE_FS);
+    y += TITLE_LH;
+  }
+  y += 50; // gap after title
+
+  // ── Excerpt ───────────────────────────────────────────────────────────────
+  if (excerpt && y < H - 420) {
+    const EXFS = 42, EXLH = 62, MAX_EX = 3;
+    ctx.font = `400 ${EXFS}px "DM Sans", sans-serif`;
+    ctx.fillStyle = p.text;
+    ctx.globalAlpha = 0.72;
+    const eLines = wrapText(ctx, excerpt, W - pad * 2).slice(0, MAX_EX);
+    for (const line of eLines) {
+      if (y + EXFS > H - 320) break;
+      ctx.fillText(line, pad, y + EXFS);
+      y += EXLH;
+    }
+    ctx.globalAlpha = 1;
+    y += 50;
+  }
+
+  // ── CTA button ────────────────────────────────────────────────────────────
+  if (y < H - 220) {
+    ctx.font = 'bold 40px "Space Mono", monospace';
+    const ctaLabel = 'Read more →';
+    const ctaW = ctx.measureText(ctaLabel).width + 80;
+    roundRect(ctx, pad, y, ctaW, 80, 14);
+    ctx.fillStyle = p.cta_bg; ctx.fill();
+    ctx.fillStyle = p.cta_text;
+    ctx.fillText(ctaLabel, pad + 40, y + 54);
+  }
+
+  // ── Bottom: site + handle (always at fixed bottom position) ───────────────
+  ctx.font = '400 36px "Space Mono", monospace';
+  ctx.fillStyle = p.text;
+  ctx.globalAlpha = 0.55;
+  ctx.fillText(siteName, pad, H - 110);
+  ctx.textAlign = 'right';
+  ctx.fillText(handle, W - pad, H - 110);
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = 1;
+
+  // ── Decorative number (subtle, behind everything conceptually) ────────────
+  ctx.font = 'bold 360px "Playfair Display", serif';
+  ctx.fillStyle = p.text;
+  ctx.globalAlpha = 0.04;
+  ctx.fillText('01', 50, TAG_TOP + 280);
+  ctx.globalAlpha = 1;
+}
+
+// ── TYPE 3: Split layout ──────────────────────────────────────────────────
+async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag) {
+  // Image takes top 52%, text bottom 48% — match preview proportions exactly
+  const splitY = Math.round(H * 0.52);
+  const pad = 90;
+  const [bgR, bgG, bgB] = hexToRgb(p.bg);
+
+  // ── TOP HALF: image ──────────────────────────────────────────────────────
+  if (featImg) {
+    // Cover-fit image into top zone, apply user drag/zoom
+    const baseScale = Math.max(W / featImg.naturalWidth, splitY / featImg.naturalHeight);
+    const finalScale = baseScale * imgState.scale;
+    const sw = featImg.naturalWidth * finalScale;
+    const sh = featImg.naturalHeight * finalScale;
+    // Map preview drag offset (preview top-half: 320 × 312px) → canvas (1080 × splitY)
+    const previewW = 320, previewTopH = 568 * 0.55;
+    const ox = imgState.x * (W / previewW);
+    const oy = imgState.y * (splitY / previewTopH);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, splitY);
+    ctx.clip();
+    ctx.drawImage(featImg, (W - sw) / 2 + ox, (splitY - sh) / 2 + oy, sw, sh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = p.surface;
+    ctx.fillRect(0, 0, W, splitY);
+  }
+
+  // ── DIAGONAL CUT ─────────────────────────────────────────────────────────
+  // Matches the SVG in the HTML preview: right edge starts 120px higher
+  const diagHeight = 120;
+  ctx.beginPath();
+  ctx.moveTo(0, splitY);
+  ctx.lineTo(W, splitY - diagHeight);
+  ctx.lineTo(W, splitY + 4);
+  ctx.lineTo(0, splitY + 4);
+  ctx.closePath();
+  ctx.fillStyle = p.bg;
+  ctx.fill();
+
+  // ── BOTTOM HALF: background ───────────────────────────────────────────────
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, splitY, W, H - splitY);
+
+  // ── CONTENT ───────────────────────────────────────────────────────────────
+  // Start content below the diagonal (lowest point = splitY, so add padding)
+  let y = splitY + 60;
+
+  // Tag pill
+  const tagText = tag.toUpperCase();
+  ctx.font = 'bold 34px Space Mono, monospace';
+  const tw = ctx.measureText(tagText).width;
+  const tagH = 64, tagPadX = 28;
+  roundRect(ctx, pad, y, tw + tagPadX * 2, tagH, 10);
+  ctx.fillStyle = p.tag_bg;
+  ctx.fill();
+  ctx.fillStyle = p.tag_text;
+  ctx.fillText(tagText, pad + tagPadX, y + 44);
+  y += tagH + 44;
+
+  // Title — auto-size to fit available space
+  const bottomZoneH = H - splitY;
+  const availableForTitle = bottomZoneH - tagH - 44 - 180; // reserve for bottom row
+  ctx.fillStyle = p.text;
+  let fontSize = 90;
+  let lines;
+  // Shrink font until title fits
+  do {
+    ctx.font = `bold ${fontSize}px Playfair Display, serif`;
+    lines = wrapText(ctx, title, W - pad * 2);
+    if (lines.length * fontSize * 1.18 <= availableForTitle || fontSize <= 56) break;
+    fontSize -= 4;
+  } while (true);
+
+  const lineH = Math.round(fontSize * 1.18);
+  for (const line of lines) {
+    if (y + lineH > H - 160) break; // hard clip before bottom row
+    ctx.fillText(line, pad, y + fontSize);
+    y += lineH;
+  }
+
+  // ── BOTTOM ROW ────────────────────────────────────────────────────────────
+  ctx.font = '400 36px Space Mono, monospace';
+  ctx.fillStyle = p.text;
+  ctx.globalAlpha = 0.6;
+  ctx.fillText(siteName, pad, H - 100);
+  ctx.globalAlpha = 1;
+
+}
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+function getFeaturedImage(post) {
+  try {
+    const media = post._embedded?.['wp:featuredmedia']?.[0];
+    return media?.source_url || media?.media_details?.sizes?.medium?.source_url || null;
+  } catch { return null; }
+}
+
+function stripHtml(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return tmp.textContent || '';
+}
+
+function decodeEntities(str) {
+  const txt = document.createElement('textarea');
+  txt.innerHTML = str;
+  return txt.value;
+}
+
+function toast(msg, type = 'success') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ─────────────────────────────────────────────
+// DRAG & ZOOM
+// ─────────────────────────────────────────────
+function setupDrag() {
+  const img = document.getElementById('draggableImg');
+  if (!img) return;
+
+  let dragging = false, startX = 0, startY = 0, startImgX = 0, startImgY = 0;
+
+  function applyTransform() {
+    img.style.transform = `translate(${imgState.x}px,${imgState.y}px) scale(${imgState.scale})`;
+  }
+
+  img.addEventListener('mousedown', (e) => {
+    dragging = true;
+    startX = e.clientX; startY = e.clientY;
+    startImgX = imgState.x; startImgY = imgState.y;
+    e.preventDefault();
+  });
+
+  // Touch support
+  img.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      dragging = true;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      startImgX = imgState.x; startImgY = imgState.y;
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    imgState.x = startImgX + (e.clientX - startX);
+    imgState.y = startImgY + (e.clientY - startY);
+    applyTransform();
+  });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!dragging || e.touches.length !== 1) return;
+    imgState.x = startImgX + (e.touches[0].clientX - startX);
+    imgState.y = startImgY + (e.touches[0].clientY - startY);
+    applyTransform();
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('mouseup', () => { dragging = false; });
+  document.addEventListener('touchend', () => { dragging = false; });
+
+  // Wheel zoom (on the story wrapper to catch anywhere)
+  const wrapper = document.getElementById('storyTarget');
+  if (wrapper) {
+    wrapper.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.05 : 0.05;
+      imgState.scale = Math.max(1, Math.min(3, imgState.scale + delta));
+      applyTransform();
+      // Sync slider
+      document.getElementById('zoomSlider').value = Math.round(imgState.scale * 100);
+      document.getElementById('zoomVal').textContent = imgState.scale.toFixed(2).replace(/\.?0+$/,'') + '×';
+    }, { passive: false });
+  }
+}
+
+function onZoomSlider(val) {
+  imgState.scale = val / 100;
+  document.getElementById('zoomVal').textContent = (val/100).toFixed(2).replace(/\.?0+$/,'') + '×';
+  const img = document.getElementById('draggableImg');
+  if (img) img.style.transform = `translate(${imgState.x}px,${imgState.y}px) scale(${imgState.scale})`;
+}
+
+function resetImgPos() {
+  imgState = { x: 0, y: 0, scale: 1 };
+  document.getElementById('zoomSlider').value = 100;
+  document.getElementById('zoomVal').textContent = '1×';
+  const img = document.getElementById('draggableImg');
+  if (img) img.style.transform = 'translate(0px,0px) scale(1)';
+}
+
+// Allow Enter in URL input
+document.getElementById('wpUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadPosts();
+});
+
+init();
+</script>
+</body>
+</html>
