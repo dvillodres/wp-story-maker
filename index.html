@@ -192,7 +192,6 @@
     position: relative;
     overflow: hidden;
   }
-  /* .story-frame defined above */
 
   /* STORY TYPE 1: BOLD HEADLINE */
   .story-type-1 {
@@ -399,7 +398,6 @@
     top: 0; left: 0; right: 0;
     z-index: 10;
     padding: 1rem 1rem 0.5rem;
-    /* ensure it stays inside story-wrapper for html2canvas */
     box-sizing: border-box;
     width: 100%;
   }
@@ -849,7 +847,7 @@
 
     <!-- CORS NOTE -->
     <div class="cors-note">
-      <b>CORS Note:</b> The public proxy <code>api.allorigins.win</code> is used to bypass CORS restrictions when querying the WordPress API from the browser. If your WordPress allows CORS, it connects directly.
+      <b>Proxy:</b> Se usa <code>img.d-v.es</code> como proxy propio para evitar CORS. Si tu WordPress permite CORS, conecta directo.
     </div>
 
   </aside>
@@ -860,9 +858,12 @@
 </button>
 <div class="toast-container" id="toastContainer"></div>
 
-<!-- html2canvas -->
-
 <script>
+// ─────────────────────────────────────────────
+// PROXY CONFIG — tu proxy propio como prioridad
+// ─────────────────────────────────────────────
+const OWN_PROXY = 'https://img.d-v.es?url=';
+
 // ─────────────────────────────────────────────
 // PALETTES
 // ─────────────────────────────────────────────
@@ -880,7 +881,6 @@ let currentType = 1;
 let currentPost = null;
 let posts = [];
 let siteInfo = {};
-// Image position/zoom state (reset on post change)
 let imgState = { x: 0, y: 0, scale: 1 };
 
 // ─────────────────────────────────────────────
@@ -919,7 +919,6 @@ function selectPalette(i) {
 function selectType(t) {
   currentType = t;
   document.querySelectorAll('.type-pill').forEach(p => p.classList.toggle('active', parseInt(p.dataset.type) === t));
-  // Show image position controls only for types with background image
   const hasImg = (t === 1 || t === 3);
   document.getElementById('imgPosSection').style.display = hasImg ? 'block' : 'none';
   refreshStory();
@@ -927,12 +926,11 @@ function selectType(t) {
 }
 
 // ─────────────────────────────────────────────
-// WORDPRESS API
+// WORDPRESS API — proxy propio + fallbacks
 // ─────────────────────────────────────────────
 async function fetchJSON(url) {
   const errors = [];
 
-  // Helper: try fetch and return parsed JSON or null
   async function tryFetch(label, fetchUrl, parseResponse) {
     try {
       const r = await fetch(fetchUrl);
@@ -948,29 +946,33 @@ async function fetchJSON(url) {
     return null;
   }
 
-  // 1. Direct
+  // 1. Directo (si el WP permite CORS)
   let res = await tryFetch('Direct', url);
   if (res) return res;
 
-  // 2. corsproxy.io  (formato nuevo con ?url=)
+  // 2. Proxy propio — img.d-v.es (fiable, sin límites, soporta todo)
+  res = await tryFetch('own-proxy', `${OWN_PROXY}${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 3. Corsfix (gratis 60 req/min, soporta todo tipo de contenido)
+  res = await tryFetch('corsfix', `https://proxy.corsfix.com/?${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 4. cors.lol (open source)
+  res = await tryFetch('cors.lol', `https://api.cors.lol/?url=${encodeURIComponent(url)}`);
+  if (res) return res;
+
+  // 5. corsproxy.io (solo texto/JSON — no imágenes)
   res = await tryFetch('corsproxy.io', `https://corsproxy.io/?url=${encodeURIComponent(url)}`);
   if (res) return res;
 
-  // 3. allorigins raw (devuelve JSON directo sin wrapper)
+  // 6. allorigins raw
   res = await tryFetch('allorigins-raw', `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
   if (res) return res;
 
-  // 4. allorigins get (con wrapper)
+  // 7. allorigins get (wrapper JSON)
   res = await tryFetch('allorigins-get', `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
     async (r) => { const d = await r.json(); return JSON.parse(d.contents); });
-  if (res) return res;
-
-  // 5. jsonp.afeld.me (simple proxy)
-  res = await tryFetch('jsonp-afeld', `https://jsonp.afeld.me/?url=${encodeURIComponent(url)}`);
-  if (res) return res;
-
-  // 6. crossorigin.me
-  res = await tryFetch('crossorigin.me', `https://crossorigin.me/${url}`);
   if (res) return res;
 
   throw new Error('All proxies failed:\n' + errors.join('\n'));
@@ -980,9 +982,7 @@ async function loadPosts() {
   let rawUrl = document.getElementById('wpUrl').value.trim();
   if (!rawUrl) { toast('Enter a WordPress URL', 'error'); return; }
   
-  // Normalize: accept full API url or just domain
   if (!rawUrl.startsWith('http')) rawUrl = 'https://' + rawUrl;
-  // Strip any wp-json path so we always work from the base
   rawUrl = rawUrl.replace(/\/wp-json.*$/, '').replace(/\/wp\/v2.*$/, '');
   const base = rawUrl.replace(/\/$/, '');
   const btn = document.getElementById('loadBtn');
@@ -994,14 +994,12 @@ async function loadPosts() {
   listEl.innerHTML = '<div class="state-msg"><span class="spinner"></span></div>';
 
   try {
-    // Fetch site info
     try {
       const info = await fetchJSON(`${base}/wp-json`);
       siteInfo = { name: info.name || '', description: info.description || '', url: base };
       prefillSiteInfo();
     } catch {}
 
-    // Fetch posts
     const data = await fetchJSON(`${base}/wp-json/wp/v2/posts?per_page=20&_embed`);
     posts = data;
 
@@ -1012,7 +1010,6 @@ async function loadPosts() {
     }
 
     renderPostList();
-    // Auto-select first
     selectPost(0);
     toast(`${posts.length} posts loaded`, 'success');
 
@@ -1077,12 +1074,10 @@ function selectPost(i) {
   document.getElementById('zoomVal').textContent = '1×';
   document.querySelectorAll('.post-item').forEach((el, j) => el.classList.toggle('active', j === i));
   
-  // Auto-fill excerpt
   const excerptEl = document.getElementById('customExcerpt');
   const raw = currentPost.excerpt?.rendered || '';
   excerptEl.value = stripHtml(raw).trim().slice(0, 120);
 
-  // Auto-fill tag from categories
   const cats = currentPost._embedded?.['wp:term']?.[0];
   if (cats?.length) {
     document.getElementById('siteTag').value = cats[0].name;
@@ -1134,7 +1129,6 @@ function refreshStory() {
   document.getElementById('fabDownload').classList.add('visible');
   if (currentType === 1 || currentType === 3) {
     setupDrag();
-    // Show img pos section
     document.getElementById('imgPosSection').style.display = 'block';
   } else {
     document.getElementById('imgPosSection').style.display = 'none';
@@ -1142,7 +1136,6 @@ function refreshStory() {
 }
 
 function igUI(name, handle, img) {
-  // Use initials for avatar - always renders correctly in html2canvas
   const initials = name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase() || '?';
   return `
   <div class="ig-ui">
@@ -1237,18 +1230,16 @@ function renderType3(p, img, title, siteName, handle, tag) {
 }
 
 // ─────────────────────────────────────────────
-// EXPORT
-// ─────────────────────────────────────────────
-// ─────────────────────────────────────────────
-// CANVAS-BASED EXPORT (no html2canvas, no CORS issues)
+// EXPORT — Canvas nativo, sin html2canvas
 // ─────────────────────────────────────────────
 
-// Fetch image as blob via the same proxy chain used for JSON,
-// then create an object URL — avoids all canvas CORS taint issues.
+// Descarga imagen vía proxy propio → blob → objectURL (evita CORS taint)
 async function loadImageCORS(src) {
   const urls = [
     src,
-    `https://corsproxy.io/?url=${encodeURIComponent(src)}`,
+    `${OWN_PROXY}${encodeURIComponent(src)}`,
+    `https://proxy.corsfix.com/?${encodeURIComponent(src)}`,
+    `https://api.cors.lol/?url=${encodeURIComponent(src)}`,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`,
   ];
   for (const url of urls) {
@@ -1269,17 +1260,6 @@ async function loadImageCORS(src) {
   return null;
 }
 
-// Parse hex/rgb color to [r,g,b]
-function parseColor(c) {
-  const d = document.createElement('div');
-  d.style.color = c;
-  document.body.appendChild(d);
-  const s = getComputedStyle(d).color;
-  document.body.removeChild(d);
-  const m = s.match(/\d+/g);
-  return m ? [+m[0], +m[1], +m[2]] : [0,0,0];
-}
-
 function hexToRgb(hex) {
   hex = hex.replace('#','');
   if (hex.length === 3) hex = hex.split('').map(x=>x+x).join('');
@@ -1287,7 +1267,6 @@ function hexToRgb(hex) {
   return [(n>>16)&255, (n>>8)&255, n&255];
 }
 
-// Wrap text and return array of lines
 function wrapText(ctx, text, maxWidth) {
   const words = text.split(' ');
   const lines = [];
@@ -1305,7 +1284,6 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-// Draw rounded rect
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x+r, y);
@@ -1316,10 +1294,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Ensure web fonts are loaded and available to canvas
 async function ensureFontsLoaded() {
   try {
-    // Explicitly load each font face we'll use
     await Promise.all([
       document.fonts.load('bold 40px "Playfair Display"', 'AaBbCc'),
       document.fonts.load('italic 40px "Playfair Display"', 'AaBbCc'),
@@ -1330,7 +1306,6 @@ async function ensureFontsLoaded() {
     ]);
     await document.fonts.ready;
   } catch(e) {}
-  // Small delay for canvas context to register fonts
   await new Promise(r => setTimeout(r, 200));
 }
 
@@ -1338,7 +1313,6 @@ async function exportStory() {
   if (!currentPost) { toast('Select a post first', 'error'); return; }
   toast('Preparing fonts...', 'success');
 
-  // Ensure fonts are loaded before measuring/drawing
   await ensureFontsLoaded();
 
   const W = 1080, H = 1920;
@@ -1354,7 +1328,6 @@ async function exportStory() {
   const tag = document.getElementById('siteTag').value || 'Blog';
   const excerpt = document.getElementById('customExcerpt').value || '';
 
-  // Load featured image if available
   let featImg = null;
   if (imgSrc) {
     toast('Loading image...', 'success');
@@ -1378,15 +1351,12 @@ async function exportStory() {
   toast('Story downloaded!', 'success');
 }
 
-// ── TYPE 1: Full image with gradient overlay ──────────────────────────────
 async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag) {
   const pad = 80;
 
-  // ── Background ────────────────────────────────────────────────────────────
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, W, H);
 
-  // ── Image ─────────────────────────────────────────────────────────────────
   if (featImg) {
     const baseScale = Math.max(W / featImg.naturalWidth, H / featImg.naturalHeight);
     const finalScale = baseScale * imgState.scale;
@@ -1397,7 +1367,6 @@ async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
     ctx.drawImage(featImg, (W - sw) / 2 + ox, (H - sh) / 2 + oy, sw, sh);
   }
 
-  // ── Gradient overlay ──────────────────────────────────────────────────────
   const [r,g,b] = hexToRgb(p.bg);
   const grad = ctx.createLinearGradient(0, H * 0.2, 0, H);
   grad.addColorStop(0,    `rgba(${r},${g},${b},0.0)`);
@@ -1406,14 +1375,12 @@ async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // ── Measure everything first, then draw bottom-up ─────────────────────────
-  const HANDLE_H   = 36;   // font size
-  const HANDLE_GAP = 60;   // gap between handle baseline and title bottom
-  const TAG_H      = 64;   // pill height
-  const TAG_GAP    = 40;   // gap between tag bottom and title top
-  const BOTTOM_PAD = 110;  // distance from canvas bottom to handle baseline
+  const HANDLE_H   = 36;
+  const HANDLE_GAP = 60;
+  const TAG_H      = 64;
+  const TAG_GAP    = 40;
+  const BOTTOM_PAD = 110;
 
-  // Auto-size title font until it fits in ~48% of height
   const maxTitleH = H * 0.48;
   let fontSize = 100;
   let titleLines;
@@ -1426,30 +1393,26 @@ async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
   const lineH = Math.round(fontSize * 1.18);
   const titleBlockH = titleLines.length * lineH;
 
-  // Calculate Y positions from bottom up
-  const handleBaseline = H - BOTTOM_PAD;                    // handle text baseline
-  const titleBottom    = handleBaseline - HANDLE_GAP;       // bottom of last title line
-  const titleTop       = titleBottom - titleBlockH;         // top of first title line
-  const tagBottom      = titleTop - TAG_GAP;                // bottom of tag pill
-  const tagTop         = tagBottom - TAG_H;                 // top of tag pill
+  const handleBaseline = H - BOTTOM_PAD;
+  const titleBottom    = handleBaseline - HANDLE_GAP;
+  const titleTop       = titleBottom - titleBlockH;
+  const tagBottom      = titleTop - TAG_GAP;
+  const tagTop         = tagBottom - TAG_H;
 
-  // ── Draw handle ───────────────────────────────────────────────────────────
   ctx.font = `400 ${HANDLE_H}px "Space Mono", monospace`;
   ctx.fillStyle = p.text;
   ctx.globalAlpha = 0.72;
   ctx.fillText('🔗 ' + handle, pad, handleBaseline);
   ctx.globalAlpha = 1;
 
-  // ── Draw title lines ──────────────────────────────────────────────────────
   ctx.font = `bold ${fontSize}px "Playfair Display", serif`;
   ctx.fillStyle = p.text;
-  let y = titleTop + fontSize; // fillText y = baseline
+  let y = titleTop + fontSize;
   for (const line of titleLines) {
     ctx.fillText(line, pad, y);
     y += lineH;
   }
 
-  // ── Draw tag pill ─────────────────────────────────────────────────────────
   const tagText = tag.toUpperCase();
   ctx.font = 'bold 34px "Space Mono", monospace';
   const tw = ctx.measureText(tagText).width;
@@ -1460,31 +1423,19 @@ async function drawType1Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
   ctx.fillText(tagText, pad + 28, tagTop + 44);
 }
 
-// ── TYPE 2: Minimal typographic ───────────────────────────────────────────
 async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excerpt) {
   const pad = 90;
 
-  // Background
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Top accent bar
   ctx.fillStyle = p.accent;
   ctx.fillRect(0, 0, W, 18);
 
-  // Fixed layout zones (px in 1080×1920 canvas):
-  // 0–18    : accent bar
-  // 120–200 : tag pill        (top=120, h=68)
-  // 220–xxx : title block     (starts at 220, max ~700px = ~6 lines at 116px each)
-  // xxx+60  : excerpt block   (max 3 lines at 64px each)
-  // xxx+60  : CTA button      (h=84)
-  // H-130   : site / handle
-
   const TAG_TOP  = 260;
   const TAG_H    = 68;
-  const TITLE_START = TAG_TOP + TAG_H + 50; // 378
+  const TITLE_START = TAG_TOP + TAG_H + 50;
 
-  // ── Tag ──────────────────────────────────────────────────────────────────
   const tagText = tag.toUpperCase();
   ctx.font = 'bold 34px "Space Mono", monospace';
   const tw = ctx.measureText(tagText).width;
@@ -1493,8 +1444,6 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
   ctx.fillStyle = p.tag_text;
   ctx.fillText(tagText, pad + 28, TAG_TOP + 46);
 
-  // ── Title ─────────────────────────────────────────────────────────────────
-  // Fixed font 96px, max 6 lines → max 6×114 = 684px
   const TITLE_FS = 96;
   const TITLE_LH = 114;
   const TITLE_MAX_LINES = 6;
@@ -1506,9 +1455,8 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
     ctx.fillText(line, pad, y + TITLE_FS);
     y += TITLE_LH;
   }
-  y += 50; // gap after title
+  y += 50;
 
-  // ── Excerpt ───────────────────────────────────────────────────────────────
   if (excerpt && y < H - 420) {
     const EXFS = 42, EXLH = 62, MAX_EX = 3;
     ctx.font = `400 ${EXFS}px "DM Sans", sans-serif`;
@@ -1524,7 +1472,6 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
     y += 50;
   }
 
-  // ── CTA button ────────────────────────────────────────────────────────────
   if (y < H - 220) {
     ctx.font = 'bold 40px "Space Mono", monospace';
     const ctaLabel = 'Read more →';
@@ -1535,7 +1482,6 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
     ctx.fillText(ctaLabel, pad + 40, y + 54);
   }
 
-  // ── Bottom: site + handle (always at fixed bottom position) ───────────────
   ctx.font = '400 36px "Space Mono", monospace';
   ctx.fillStyle = p.text;
   ctx.globalAlpha = 0.55;
@@ -1545,7 +1491,6 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
   ctx.textAlign = 'left';
   ctx.globalAlpha = 1;
 
-  // ── Decorative number (subtle, behind everything conceptually) ────────────
   ctx.font = 'bold 360px "Playfair Display", serif';
   ctx.fillStyle = p.text;
   ctx.globalAlpha = 0.04;
@@ -1553,21 +1498,15 @@ async function drawType2Canvas(ctx, W, H, p, title, siteName, handle, tag, excer
   ctx.globalAlpha = 1;
 }
 
-// ── TYPE 3: Split layout ──────────────────────────────────────────────────
 async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, tag) {
-  // Image takes top 52%, text bottom 48% — match preview proportions exactly
   const splitY = Math.round(H * 0.52);
   const pad = 90;
-  const [bgR, bgG, bgB] = hexToRgb(p.bg);
 
-  // ── TOP HALF: image ──────────────────────────────────────────────────────
   if (featImg) {
-    // Cover-fit image into top zone, apply user drag/zoom
     const baseScale = Math.max(W / featImg.naturalWidth, splitY / featImg.naturalHeight);
     const finalScale = baseScale * imgState.scale;
     const sw = featImg.naturalWidth * finalScale;
     const sh = featImg.naturalHeight * finalScale;
-    // Map preview drag offset (preview top-half: 320 × 312px) → canvas (1080 × splitY)
     const previewW = 320, previewTopH = 568 * 0.55;
     const ox = imgState.x * (W / previewW);
     const oy = imgState.y * (splitY / previewTopH);
@@ -1582,8 +1521,6 @@ async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
     ctx.fillRect(0, 0, W, splitY);
   }
 
-  // ── DIAGONAL CUT ─────────────────────────────────────────────────────────
-  // Matches the SVG in the HTML preview: right edge starts 120px higher
   const diagHeight = 120;
   ctx.beginPath();
   ctx.moveTo(0, splitY);
@@ -1594,15 +1531,11 @@ async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
   ctx.fillStyle = p.bg;
   ctx.fill();
 
-  // ── BOTTOM HALF: background ───────────────────────────────────────────────
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, splitY, W, H - splitY);
 
-  // ── CONTENT ───────────────────────────────────────────────────────────────
-  // Start content below the diagonal (lowest point = splitY, so add padding)
   let y = splitY + 60;
 
-  // Tag pill
   const tagText = tag.toUpperCase();
   ctx.font = 'bold 34px Space Mono, monospace';
   const tw = ctx.measureText(tagText).width;
@@ -1614,13 +1547,11 @@ async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
   ctx.fillText(tagText, pad + tagPadX, y + 44);
   y += tagH + 44;
 
-  // Title — auto-size to fit available space
   const bottomZoneH = H - splitY;
-  const availableForTitle = bottomZoneH - tagH - 44 - 180; // reserve for bottom row
+  const availableForTitle = bottomZoneH - tagH - 44 - 180;
   ctx.fillStyle = p.text;
   let fontSize = 90;
   let lines;
-  // Shrink font until title fits
   do {
     ctx.font = `bold ${fontSize}px Playfair Display, serif`;
     lines = wrapText(ctx, title, W - pad * 2);
@@ -1630,18 +1561,16 @@ async function drawType3Canvas(ctx, W, H, p, featImg, title, siteName, handle, t
 
   const lineH = Math.round(fontSize * 1.18);
   for (const line of lines) {
-    if (y + lineH > H - 160) break; // hard clip before bottom row
+    if (y + lineH > H - 160) break;
     ctx.fillText(line, pad, y + fontSize);
     y += lineH;
   }
 
-  // ── BOTTOM ROW ────────────────────────────────────────────────────────────
   ctx.font = '400 36px Space Mono, monospace';
   ctx.fillStyle = p.text;
   ctx.globalAlpha = 0.6;
   ctx.fillText(siteName, pad, H - 100);
   ctx.globalAlpha = 1;
-
 }
 
 // ─────────────────────────────────────────────
@@ -1695,7 +1624,6 @@ function setupDrag() {
     e.preventDefault();
   });
 
-  // Touch support
   img.addEventListener('touchstart', (e) => {
     if (e.touches.length === 1) {
       dragging = true;
@@ -1723,7 +1651,6 @@ function setupDrag() {
   document.addEventListener('mouseup', () => { dragging = false; });
   document.addEventListener('touchend', () => { dragging = false; });
 
-  // Wheel zoom (on the story wrapper to catch anywhere)
   const wrapper = document.getElementById('storyTarget');
   if (wrapper) {
     wrapper.addEventListener('wheel', (e) => {
@@ -1731,7 +1658,6 @@ function setupDrag() {
       const delta = e.deltaY > 0 ? -0.05 : 0.05;
       imgState.scale = Math.max(1, Math.min(3, imgState.scale + delta));
       applyTransform();
-      // Sync slider
       document.getElementById('zoomSlider').value = Math.round(imgState.scale * 100);
       document.getElementById('zoomVal').textContent = imgState.scale.toFixed(2).replace(/\.?0+$/,'') + '×';
     }, { passive: false });
@@ -1753,7 +1679,6 @@ function resetImgPos() {
   if (img) img.style.transform = 'translate(0px,0px) scale(1)';
 }
 
-// Allow Enter in URL input
 document.getElementById('wpUrl').addEventListener('keydown', e => {
   if (e.key === 'Enter') loadPosts();
 });
